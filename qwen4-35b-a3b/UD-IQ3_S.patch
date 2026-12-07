@@ -1,0 +1,317 @@
+Qwen4-35B-A3B / UD-IQ3_S: the staged, still-uncommitted change, kept as a snapshot for recovery.
+
+Taken 2026-12-07 22:27 +0800 on turing, from ~/Strata, branch qwen4-ud-quants, HEAD 209be8e61.
+Produced with `git diff --cached`:  11 files changed, 37 insertions(+), 32 deletions(-), nothing committed.
+
+Insurance for a transient index, not a source of truth.  If the index is lost (restore --staged, a checkout,
+or a commit made before git user.name/user.email exist on this box), this file restores the exact change onto a
+clean HEAD:
+
+    cd ~/Strata && git apply -p1 ~/docs/qwen4-35b-a3b/UD-IQ3_S.patch && git add -A
+
+Once the commit lands, replace it with the commit reference and delete this file.
+For what the change does and why, read UD-IQ3_S.md.
+
+--- git diff --cached ---
+
+diff --git a/app/host/server/qwen4.mjs b/app/host/server/qwen4.mjs
+index 5aa81480d..4dd5a63e6 100644
+--- a/app/host/server/qwen4.mjs
++++ b/app/host/server/qwen4.mjs
+@@ -18,10 +18,10 @@ export const QWEN4_COMPONENT = 'strata-q4-lite';
+ export const QWEN4_MODELS = ['Compact', 'Balanced', 'Ultra'];
+ /** Unsloth's GGUF builds (owner, 2026-12-04: "all quants able to be picked"; qwen4_family.GGUF_BUILDS, the first is the default pick GGUF_BUILD), run by the same engine with the same flow for every quant. Never the recommended
+  *  build, no PLE file of their own (shard 2 holds the table), the picture reader is mmproj-BF16.gguf; the host reads `--vision` and `--loop` from the args exactly as for the other builds. The model's name in a run config is
+- *  qwen4-35b-a3b-ud-q4_k_xl / -ud-iq4_xs / -ud-iq3_xxs. */
+-export const QWEN4_GGUF_BUILDS = Object.freeze(['UD-Q4_K_XL', 'UD-IQ4_XS', 'UD-IQ3_XXS', 'UD-Q5_K_XL', 'UD-Q6_K_XL', 'UD-Q8_K_XL']);
++ *  qwen4-35b-a3b-ud-q4_k_xl / -ud-iq4_xs / -ud-iq3_xxs / -ud-iq3_s / -ud-q5_k_xl / -ud-q6_k_xl / -ud-q8_k_xl. */
++export const QWEN4_GGUF_BUILDS = Object.freeze(['UD-Q4_K_XL', 'UD-IQ4_XS', 'UD-IQ3_XXS', 'UD-IQ3_S', 'UD-Q5_K_XL', 'UD-Q6_K_XL', 'UD-Q8_K_XL']);
+ export const QWEN4_GGUF_BUILD = QWEN4_GGUF_BUILDS[0];
+-export const QWEN4_GGUF_TITLES = Object.freeze({ 'UD-Q4_K_XL': 'UD-Q4_K_XL (Unsloth GGUF)', 'UD-IQ4_XS': 'UD-IQ4_XS (Unsloth GGUF)', 'UD-IQ3_XXS': 'UD-IQ3_XXS (Unsloth GGUF)', 'UD-Q5_K_XL': 'UD-Q5_K_XL (Unsloth GGUF)', 'UD-Q6_K_XL': 'UD-Q6_K_XL (Unsloth GGUF)', 'UD-Q8_K_XL': 'UD-Q8_K_XL (Unsloth GGUF)' });
++export const QWEN4_GGUF_TITLES = Object.freeze({ 'UD-Q4_K_XL': 'UD-Q4_K_XL (Unsloth GGUF)', 'UD-IQ4_XS': 'UD-IQ4_XS (Unsloth GGUF)', 'UD-IQ3_XXS': 'UD-IQ3_XXS (Unsloth GGUF)', 'UD-IQ3_S': 'UD-IQ3_S (Unsloth GGUF)', 'UD-Q5_K_XL': 'UD-Q5_K_XL (Unsloth GGUF)', 'UD-Q6_K_XL': 'UD-Q6_K_XL (Unsloth GGUF)', 'UD-Q8_K_XL': 'UD-Q8_K_XL (Unsloth GGUF)' });
+ export const QWEN4_GGUF_TITLE = QWEN4_GGUF_TITLES[QWEN4_GGUF_BUILD];
+ export const QWEN4_ALL_BUILDS = [...QWEN4_MODELS, ...QWEN4_GGUF_BUILDS];
+ /** The canonical GGUF build a model name means ("qwen4-35b-a3b-ud-iq4_xs" or "UD-IQ4_XS" -> "UD-IQ4_XS"), else null. */
+@@ -90,7 +90,7 @@ export function qwen4BuildOfConfig(config) {
+   if (named) return { compact: 'Compact', balanced: 'Balanced', ultra: 'Ultra' }[named[1].toLowerCase()] ?? qwen4GgufBuildOf(named[1]);
+   const file = String(qwen4ModelArg(config) ?? ''), strata = /Qwen4-35B-A3B-(Compact|Balanced|Ultra)\.strata$/i.exec(file);
+   if (strata) return strata[1][0].toUpperCase() + strata[1].slice(1).toLowerCase();
+-  const trunk = /trunk40-(UD-IQ4_XS|UD-IQ3_XXS|UD-Q5_K_XL|UD-Q6_K_XL|UD-Q8_K_XL)\.gguf$/i.exec(file);       // the trunk view of a quant other than the default (qwen4_family.gguf_trunk_view)
++  const trunk = /trunk40-(UD-IQ4_XS|UD-IQ3_XXS|UD-IQ3_S|UD-Q5_K_XL|UD-Q6_K_XL|UD-Q8_K_XL)\.gguf$/i.exec(file);       // the trunk view of a quant other than the default (qwen4_family.gguf_trunk_view)
+   return /\.gguf$/i.test(file) ? (trunk ? qwen4GgufBuildOf(trunk[1]) : QWEN4_GGUF_BUILD) : null;
+ }
+ /** Loop is supported for the build and backend this run config names. */
+diff --git a/app/host/src/lib/native.ts b/app/host/src/lib/native.ts
+index 313783f1a..baad029ae 100644
+--- a/app/host/src/lib/native.ts
++++ b/app/host/src/lib/native.ts
+@@ -3,7 +3,7 @@ import { api } from './client';
+ import type { Hardware, RuntimeModels } from './types';
+ export interface GpuChoiceOption {key:string;cards:number[];label:string;verdict:'fits'|'tight'|'spills'|'unknown';words:string;notes:string[];recommended:boolean}
+ export interface GpuChoice {options:GpuChoiceOption[];recommended:string|null;ignored:{name?:string;why_ignored:string}[];cards:number}
+-export interface NativeSize {/** The first engine that reads this size's files (the catalog), and whether the installed engine is older: the screen then says "needs a newer engine" and offers the update. */engine_min?:string|null;/** A Qwen4 .strata build: does the installed engine folder hold `strata-q4-lite` (its program)? false = "needs a newer engine"; absent/null = not judged. */engine_has_program?:boolean|null;needsNewerEngine?:boolean;id:string;model:string;about:string;download_gb:number;ram_needed_gb:number;experts_gb:number;on_this_pc:string|null;/** The files without the lookup table (the download minus the n-gram / PLE / Engram file): what the fit label and the "Needs" figure use. */fit_gb?:number|null;format?:string;/** The make of card a build runs on (a Hy4-Flash GGUF build: "nvidia"), and its short name in the version list. */gpu_vendor?:string;label?:string;/** Qwen3.6: its own context rule (strata_control/own_path_fit.py via the catalog, #5715). */context_fit?:import('./native-fit').ContextFit|null;/** Tencent Hy4-Flash: where the build's experts go on this PC (strata_control/hy4_fit.py via the catalog). */hy4?:{placement?:{vram_gb:number;ram_gb:number;ssd_gb:number};mode:'ram_vram_zero_ssd'|'near_resident_ssd'|'cross_tier_ssd';recommended:boolean;unified:boolean;engram_gb?:number;/** A GGUF build (AngelSlim's, NVIDIA): the RAM it wants against this PC's, in words (strata_control/hy4_gguf.py fit_words). */gguf?:boolean;ram_need_gb?:number;fit?:{level:'ok'|'tight'|'unknown';text:string;suggest:string|null};context?:number}|null;/** Inkling-2-Mini: hardware placement & auto-selection (strata_control/inkling_fit.py via the catalog). */inkling?:{placement:{vram_gb:number;ram_gb:number;ssd_gb:number;full_vram?:boolean};mode:'full_vram'|'ram_vram_zero_ssd'|'near_resident_ssd'|'cross_tier_ssd';recommended:boolean;unified:boolean;context:number;kv_gb:number;parallel_choices?:number[]}|null;/** inclusionAI Ling-3.2-Air: the memory tier this PC gets (terminal/strata_control/ling32_fit.py via the catalog) and what is different about this make of card (codes in notes; no speed figure). */ling32?:{tier:'A'|'B'|'C'|null;placement:{vram_gb:number;ram_gb:number;ssd_gb:number};mode:'ram_vram_zero_ssd'|'cross_tier_ssd';recommended:boolean;unified:boolean;context:number;feasible:boolean;backend?:'cuda'|'hip'|'metal'|'sycl';engine_exists?:boolean;mac?:boolean;mac_advice?:string|null;mtp_default?:boolean;notes?:{code:string;card?:string;cards?:string[];ram_gb?:number;below?:boolean;advice?:string}[]}|null;/** Qwen4-35B-A3B (strata_control/qwen4_fit.py through the catalog): the build and PLE table this PC gets, where the model lives (mode), the memory it needs, the engine row of this card and whether the engine reads pictures. */qwen4?:{build:'Compact'|'Balanced'|'Ultra'|'UD-Q4_K_XL'|'UD-IQ4_XS'|'UD-IQ3_XXS';/** The model's own context menu (qwen4_fit.CONTEXTS: 8K to 1M). */contexts?:number[];ple:'Q4'|'Q8'|null;recommended_ple?:'Q4'|'Q8';mode:'resident'|'hybrid'|'drive'|'unified'|'short';recommended?:boolean;unified?:boolean;vram_need_gib?:number;ram_need_gib?:number;download_gb?:number;backend?:'cuda'|'hip'|'metal';engine_exists?:boolean;engine_images?:boolean;loop_available?:boolean;/** Parallel requests (.strata builds on NVIDIA / AMD): offered, the menu, the largest, and the measured default for this card and context (qwen4_family.parallel_for). */parallel_ready?:boolean;parallel_choices?:number[];parallel_max?:number;parallel_default?:number;/** The K/V formats this build takes on this card (qwen4_family.kv_choices), the one it starts with, and what Auto does with the draft layer here. */kv?:string;/** true when nobody named a format and the default was stepped down (int8 -> k8v4 -> q4_0) so the context fits; kv_note says so in one line. */kv_stepped?:boolean;kv_note?:string|null;kv_choices?:string[];kv_default?:string;mtp_default?:boolean;mtp_available?:boolean;notes?:{code:string;card?:string;cards?:string[];ram_gb?:number;advice?:string}[]}|null;installed:boolean;/** Model files are already present on disk in the models folder even before a run config is created (#7216 / SQv2-20). */files_on_disk?:boolean;/** Path to the discovered local .strata/.gguf weight file on disk when unregistered. */local_files_path?:string;/** Remaining download size in GB when primary model files are already on disk. */remaining_download_gb?:number;/** Inkling-2-Mini: false for a quant 0.2.23 no longer offers (listed only while it is installed; never recommended, never downloaded). */offered?:boolean;/** The line of credit shown with the version (GSQ-RCO: GSQ + RCO by IST Austria DASLab, Apache-2.0). */credit?:string;/** Installed, but the file is an older one than the one offered now (SQ-20 of 0.2.22): the list says so; the old file keeps working and is never deleted. */update_available?:boolean;gpu_options?:GpuChoice|null;images?:boolean;imagesCapable?:boolean;/** A custom build (the person's own .strata or .gguf, used in place): its id is its own run config; `model` is the closest official build. */custom?:boolean;displayName?:string;customBytes?:number;}
++export interface NativeSize {/** The first engine that reads this size's files (the catalog), and whether the installed engine is older: the screen then says "needs a newer engine" and offers the update. */engine_min?:string|null;/** A Qwen4 .strata build: does the installed engine folder hold `strata-q4-lite` (its program)? false = "needs a newer engine"; absent/null = not judged. */engine_has_program?:boolean|null;needsNewerEngine?:boolean;id:string;model:string;about:string;download_gb:number;ram_needed_gb:number;experts_gb:number;on_this_pc:string|null;/** The files without the lookup table (the download minus the n-gram / PLE / Engram file): what the fit label and the "Needs" figure use. */fit_gb?:number|null;format?:string;/** The make of card a build runs on (a Hy4-Flash GGUF build: "nvidia"), and its short name in the version list. */gpu_vendor?:string;label?:string;/** Qwen3.6: its own context rule (strata_control/own_path_fit.py via the catalog, #5715). */context_fit?:import('./native-fit').ContextFit|null;/** Tencent Hy4-Flash: where the build's experts go on this PC (strata_control/hy4_fit.py via the catalog). */hy4?:{placement?:{vram_gb:number;ram_gb:number;ssd_gb:number};mode:'ram_vram_zero_ssd'|'near_resident_ssd'|'cross_tier_ssd';recommended:boolean;unified:boolean;engram_gb?:number;/** A GGUF build (AngelSlim's, NVIDIA): the RAM it wants against this PC's, in words (strata_control/hy4_gguf.py fit_words). */gguf?:boolean;ram_need_gb?:number;fit?:{level:'ok'|'tight'|'unknown';text:string;suggest:string|null};context?:number}|null;/** Inkling-2-Mini: hardware placement & auto-selection (strata_control/inkling_fit.py via the catalog). */inkling?:{placement:{vram_gb:number;ram_gb:number;ssd_gb:number;full_vram?:boolean};mode:'full_vram'|'ram_vram_zero_ssd'|'near_resident_ssd'|'cross_tier_ssd';recommended:boolean;unified:boolean;context:number;kv_gb:number;parallel_choices?:number[]}|null;/** inclusionAI Ling-3.2-Air: the memory tier this PC gets (terminal/strata_control/ling32_fit.py via the catalog) and what is different about this make of card (codes in notes; no speed figure). */ling32?:{tier:'A'|'B'|'C'|null;placement:{vram_gb:number;ram_gb:number;ssd_gb:number};mode:'ram_vram_zero_ssd'|'cross_tier_ssd';recommended:boolean;unified:boolean;context:number;feasible:boolean;backend?:'cuda'|'hip'|'metal'|'sycl';engine_exists?:boolean;mac?:boolean;mac_advice?:string|null;mtp_default?:boolean;notes?:{code:string;card?:string;cards?:string[];ram_gb?:number;below?:boolean;advice?:string}[]}|null;/** Qwen4-35B-A3B (strata_control/qwen4_fit.py through the catalog): the build and PLE table this PC gets, where the model lives (mode), the memory it needs, the engine row of this card and whether the engine reads pictures. */qwen4?:{build:'Compact'|'Balanced'|'Ultra'|'UD-Q4_K_XL'|'UD-IQ4_XS'|'UD-IQ3_XXS'|'UD-IQ3_S';/** The model's own context menu (qwen4_fit.CONTEXTS: 8K to 1M). */contexts?:number[];ple:'Q4'|'Q8'|null;recommended_ple?:'Q4'|'Q8';mode:'resident'|'hybrid'|'drive'|'unified'|'short';recommended?:boolean;unified?:boolean;vram_need_gib?:number;ram_need_gib?:number;download_gb?:number;backend?:'cuda'|'hip'|'metal';engine_exists?:boolean;engine_images?:boolean;loop_available?:boolean;/** Parallel requests (.strata builds on NVIDIA / AMD): offered, the menu, the largest, and the measured default for this card and context (qwen4_family.parallel_for). */parallel_ready?:boolean;parallel_choices?:number[];parallel_max?:number;parallel_default?:number;/** The K/V formats this build takes on this card (qwen4_family.kv_choices), the one it starts with, and what Auto does with the draft layer here. */kv?:string;/** true when nobody named a format and the default was stepped down (int8 -> k8v4 -> q4_0) so the context fits; kv_note says so in one line. */kv_stepped?:boolean;kv_note?:string|null;kv_choices?:string[];kv_default?:string;mtp_default?:boolean;mtp_available?:boolean;notes?:{code:string;card?:string;cards?:string[];ram_gb?:number;advice?:string}[]}|null;installed:boolean;/** Model files are already present on disk in the models folder even before a run config is created (#7216 / SQv2-20). */files_on_disk?:boolean;/** Path to the discovered local .strata/.gguf weight file on disk when unregistered. */local_files_path?:string;/** Remaining download size in GB when primary model files are already on disk. */remaining_download_gb?:number;/** Inkling-2-Mini: false for a quant 0.2.23 no longer offers (listed only while it is installed; never recommended, never downloaded). */offered?:boolean;/** The line of credit shown with the version (GSQ-RCO: GSQ + RCO by IST Austria DASLab, Apache-2.0). */credit?:string;/** Installed, but the file is an older one than the one offered now (SQ-20 of 0.2.22): the list says so; the old file keeps working and is never deleted. */update_available?:boolean;gpu_options?:GpuChoice|null;images?:boolean;imagesCapable?:boolean;/** A custom build (the person's own .strata or .gguf, used in place): its id is its own run config; `model` is the closest official build. */custom?:boolean;displayName?:string;customBytes?:number;}
+ export interface NativeFamily {family:string;title:string;about:string;experimental:boolean;images:boolean;sizes:NativeSize[];/** A model of the signed update feed (shown after the built-in ones); `available:false` = this engine does not run it, `unavailable_reason` says so in plain words. */feed?:boolean;available?:boolean;unavailable_reason?:string}
+ export interface NativeField {id:string;label:string;group:string;type:'number'|'boolean'|'string'|'enum'|'array';min?:number;max?:number;choices?:string[];hint?:string;supported?:boolean}
+ export interface NativeJob {id:string;kind:string;guided?:boolean;model?:string;family?:string;state:'running'|'done'|'error'|'cancelled';startedAt:string;summary:string;error:string|null;details?:string;result:Record<string,any>|null;progress?:Record<string,any>|null;/** An engine or Strata update beside a loaded model: which step it is on and the models it concerns (the app words these itself). */step?:'downloading'|'applying'|'getting-ready'|'stopping'|'stopped';models?:string[]}
+diff --git a/app/host/src/lib/qwen4.ts b/app/host/src/lib/qwen4.ts
+index b0842498a..33d875984 100644
+--- a/app/host/src/lib/qwen4.ts
++++ b/app/host/src/lib/qwen4.ts
+@@ -46,9 +46,9 @@ export const qwen4Contexts = (build?: string | null): number[] => [...(isQwen4Gg
+ export const QWEN4_BUILDS = ['Compact', 'Balanced', 'Ultra'] as const;
+ export type Qwen4Build = typeof QWEN4_BUILDS[number];
+ /** Unsloth's GGUF builds (qwen4_family.GGUF_BUILDS, the first is the default pick GGUF_BUILD): listed after the three, never recommended, no PLE choice of their own; the same flow for every quant. */
+-export const QWEN4_GGUF_BUILDS = ['UD-Q4_K_XL', 'UD-IQ4_XS', 'UD-IQ3_XXS', 'UD-Q5_K_XL', 'UD-Q6_K_XL', 'UD-Q8_K_XL'] as const;
++export const QWEN4_GGUF_BUILDS = ['UD-Q4_K_XL', 'UD-IQ4_XS', 'UD-IQ3_XXS', 'UD-IQ3_S', 'UD-Q5_K_XL', 'UD-Q6_K_XL', 'UD-Q8_K_XL'] as const;
+ export const QWEN4_GGUF_BUILD = QWEN4_GGUF_BUILDS[0];
+-export const QWEN4_GGUF_TITLES: Readonly<Record<string, string>> = Object.freeze({ 'UD-Q4_K_XL': 'UD-Q4_K_XL (Unsloth GGUF)', 'UD-IQ4_XS': 'UD-IQ4_XS (Unsloth GGUF)', 'UD-IQ3_XXS': 'UD-IQ3_XXS (Unsloth GGUF)', 'UD-Q5_K_XL': 'UD-Q5_K_XL (Unsloth GGUF)', 'UD-Q6_K_XL': 'UD-Q6_K_XL (Unsloth GGUF)', 'UD-Q8_K_XL': 'UD-Q8_K_XL (Unsloth GGUF)' });
++export const QWEN4_GGUF_TITLES: Readonly<Record<string, string>> = Object.freeze({ 'UD-Q4_K_XL': 'UD-Q4_K_XL (Unsloth GGUF)', 'UD-IQ4_XS': 'UD-IQ4_XS (Unsloth GGUF)', 'UD-IQ3_XXS': 'UD-IQ3_XXS (Unsloth GGUF)', 'UD-IQ3_S': 'UD-IQ3_S (Unsloth GGUF)', 'UD-Q5_K_XL': 'UD-Q5_K_XL (Unsloth GGUF)', 'UD-Q6_K_XL': 'UD-Q6_K_XL (Unsloth GGUF)', 'UD-Q8_K_XL': 'UD-Q8_K_XL (Unsloth GGUF)' });
+ export const QWEN4_GGUF_TITLE = QWEN4_GGUF_TITLES[QWEN4_GGUF_BUILD];
+ /** The canonical GGUF build a model name means ("qwen4-35b-a3b-ud-iq4_xs" or "UD-IQ4_XS" -> "UD-IQ4_XS"), else null. */
+ export const qwen4GgufBuildOf = (model?: string | null): string | null => { const w = String(model ?? '').toLowerCase().replace(/^qwen4-35b-a3b-/, ''); return QWEN4_GGUF_BUILDS.find(b => b.toLowerCase() === w) ?? null; };
+@@ -66,7 +66,7 @@ export function qwen4BuildForVram(vramGib: number | null | undefined): Qwen4Buil
+   if (Number.isFinite(v) && v > 0) for (const b of QWEN4_BUILDS) if (v >= QWEN4_FIT.vramBuilds[b]) best = b;
+   return best;
+ }
+-/** The builds in the order the screens list them (Compact, Balanced, Ultra, then UD-Q4_K_XL, UD-IQ4_XS, UD-IQ3_XXS); anything else (a custom build) after them, in the order given. */
++/** The builds in the order the screens list them (Compact, Balanced, Ultra, then UD-Q4_K_XL, UD-IQ4_XS, UD-IQ3_XXS, UD-IQ3_S, UD-Q5_K_XL, UD-Q6_K_XL, UD-Q8_K_XL); anything else (a custom build) after them, in the order given. */
+ export function orderQwen4Sizes<T extends { model: string; custom?: boolean }>(sizes: T[]): T[] {
+   const rank = (s: T) => s.custom ? 10 : (i => i >= 0 ? i : isQwen4GgufBuild(s.model) ? 3 + QWEN4_GGUF_BUILDS.indexOf(qwen4GgufBuildOf(s.model) as typeof QWEN4_GGUF_BUILDS[number]) / 10 : 5)((QWEN4_BUILDS as readonly string[]).indexOf(s.model));
+   return sizes.map((s, i) => ({ s, i })).sort((a, b) => rank(a.s) - rank(b.s) || a.i - b.i).map(x => x.s);
+diff --git a/app/host/tests/qwen4-family.test.mjs b/app/host/tests/qwen4-family.test.mjs
+index cfa8a6e2e..02c3d1711 100644
+--- a/app/host/tests/qwen4-family.test.mjs
++++ b/app/host/tests/qwen4-family.test.mjs
+@@ -316,7 +316,7 @@ test('the strings of the Qwen4 panel are in all ten languages with the same plac
+ 
+ test('Unsloth UD-Q4_K_XL (the default GGUF pick) sits after the three, is never the recommendation and keeps the same settings', async () => {
+   assert.equal(QWEN4_GGUF_BUILD, 'UD-Q4_K_XL');
+-  assert.deepEqual(QWEN4_ALL_BUILDS, ['Compact', 'Balanced', 'Ultra', 'UD-Q4_K_XL', 'UD-IQ4_XS', 'UD-IQ3_XXS', 'UD-Q5_K_XL', 'UD-Q6_K_XL', 'UD-Q8_K_XL']);
++  assert.deepEqual(QWEN4_ALL_BUILDS, ['Compact', 'Balanced', 'Ultra', 'UD-Q4_K_XL', 'UD-IQ4_XS', 'UD-IQ3_XXS', 'UD-IQ3_S', 'UD-Q5_K_XL', 'UD-Q6_K_XL', 'UD-Q8_K_XL']);
+   assert.deepEqual(QWEN4_MODELS, ['Compact', 'Balanced', 'Ultra'], 'the three of Strata\'s own quantization are unchanged');
+   for (const name of ['UD-Q4_K_XL', 'ud-q4_k_xl', 'qwen4-35b-a3b-ud-q4_k_xl']) assert.equal(isQwen4GgufBuild(name), true, name);
+   for (const name of ['Ultra', 'compact', '', null, 'ud-q4_k_xl-x']) assert.equal(isQwen4GgufBuild(name), false, String(name));
+@@ -597,12 +597,12 @@ test('the K/V format: one table in the Python, the server and the screens; only
+   assert.match(src('server/native-settings.mjs'), /Auto turns the draft layer on for graphics cards of 6 GB or more\. On forces it, Off never loads it\./);
+ });
+ 
+-// the three Unsloth GGUF quants (owner 2026-12-04: "all quants able to be picked"): one flow, one table, every screen
+-test('the six Unsloth GGUF quants: the Python table, the server and the screens agree, and each takes Loop, the draft layer, pictures and int8 K/V like UD-Q4_K_XL', async () => {
++// the Unsloth GGUF quants (owner 2026-12-04: "all quants able to be picked", UD-IQ3_S added 2026-12-07): one flow, one table, every screen
++test('the seven Unsloth GGUF quants: the Python table, the server and the screens agree, and each takes Loop, the draft layer, pictures and int8 K/V like UD-Q4_K_XL', async () => {
+   const family = py('qwen4_family.py'), fit = py('qwen4_fit.py');
+   const screen = await bundle('./src/lib/qwen4');
+   const pyBuilds = /GGUF_BUILDS = \(([^)]*)\)/.exec(family)[1].match(/"([\w-]+)"/g).map(w => w.replaceAll('"', ''));
+-  assert.deepEqual(pyBuilds, ['UD-Q4_K_XL', 'UD-IQ4_XS', 'UD-IQ3_XXS', 'UD-Q5_K_XL', 'UD-Q6_K_XL', 'UD-Q8_K_XL']);
++  assert.deepEqual(pyBuilds, ['UD-Q4_K_XL', 'UD-IQ4_XS', 'UD-IQ3_XXS', 'UD-IQ3_S', 'UD-Q5_K_XL', 'UD-Q6_K_XL', 'UD-Q8_K_XL']);
+   assert.deepEqual([...QWEN4_GGUF_BUILDS], pyBuilds, 'server/qwen4.mjs');
+   assert.deepEqual([...screen.QWEN4_GGUF_BUILDS], pyBuilds, 'src/lib/qwen4.ts');
+   assert.deepEqual(/GGUF_QUANT_NAMES = \(([^)]*)\)/.exec(fit)[1].match(/"([\w-]+)"/g).map(w => w.replaceAll('"', '')), pyBuilds, 'qwen4_fit.GGUF_QUANT_NAMES');
+diff --git a/terminal/setup.py b/terminal/setup.py
+index 672f02ec9..2f016952e 100644
+--- a/terminal/setup.py
++++ b/terminal/setup.py
+@@ -11540,7 +11540,7 @@ QWEN4_FAMILIES = {
+         "about": "a 35B-A3B mixture-of-experts model (3B active, thinking on or off, reads pictures): three builds, Compact for a 12 to 16 GB card, Balanced for 24 GB, Ultra for 32 GB and more",
+         "license": qwen4_family.LICENSE_NOTE,
+         "models": {**{b: {"about": qwen4_family.BUILD_ABOUT[b], "ram_gb": int(-(-qwen4_fit.disk_gb(b, "Q4", False, False, False) // 1))} for b in qwen4_family.BUILDS},
+-                   # Unsloth's GGUF quants (UD-Q4_K_XL, UD-IQ4_XS, UD-IQ3_XXS): never recommended by the rule; the second file holds the PLE table
++                   # Unsloth's GGUF quants (UD-Q4_K_XL, UD-IQ4_XS, UD-IQ3_XXS, UD-IQ3_S): never recommended by the rule; the second file holds the PLE table
+                    **{b: {"about": qwen4_family.BUILD_ABOUT[b], "ram_gb": int(-(-(qwen4_fit.gguf_trunk_bytes(b) + qwen4_fit.gguf_ple_bytes(b)) // 10 ** 9))} for b in qwen4_family.GGUF_BUILDS}},
+     }
+ }
+@@ -12024,7 +12024,7 @@ def qwen4_gguf_metal_mtp(a, prep: Path, folder: Path, own: bool, trunk, extra_di
+ 
+ 
+ def install_qwen4_gguf(a, family, fam, gpu, hip, amd, cuda_tk, port, adopted, *, model, ctx, tag, folder, own, backend, vram_gib, ram_gib, unified, vision, mtp_mode, effort, loop_on, ple_asked, kv=None):
+-    """Steps 2-7 for a GGUF build of Qwen4-35B-A3B (`model`: UD-Q4_K_XL, UD-IQ4_XS or UD-IQ3_XXS, Unsloth's quants, community-supported), run by the same engine of the shape q4_lite: the two shards (shard 2 holds
++    """Steps 2-7 for a GGUF build of Qwen4-35B-A3B (`model`: UD-Q4_K_XL, UD-IQ4_XS, UD-IQ3_XXS, UD-IQ3_S, Unsloth's quants, community-supported), run by the same engine of the shape q4_lite: the two shards (shard 2 holds
+     the PLE table, the same file for every quant: no separate PLE download), the picture reader and the MTP drafter when wanted, the trunk view and the pack prepared at install, the engine arguments from
+     qwen4_family.gguf_engine_args (the same for every quant)."""
+     qwen4_gguf_tool(qwen4_family.GGUF_SPLIT_TOOL, "prepares the " + model + " file for the engine", model)       # before anything is downloaded
+diff --git a/terminal/strata_cli/launch/adopt.py b/terminal/strata_cli/launch/adopt.py
+index 8375af6e4..1b6731b52 100644
+--- a/terminal/strata_cli/launch/adopt.py
++++ b/terminal/strata_cli/launch/adopt.py
+@@ -317,7 +317,7 @@ def plan(*, family: str, model: str, model_dir: Path, data_dir: Path, src: Path,
+         if backend:
+             cfg["backend"] = backend
+         return cfg, []
+-    if family == "qwen4-35b-a3b" and _is_qwen4_gguf(model):      # the GGUF builds (UD-Q4_K_XL, UD-IQ4_XS, UD-IQ3_XXS): Unsloth's file, prepared by setup (the trunk view next to the shards, then the MTP rt folder)
++    if family == "qwen4-35b-a3b" and _is_qwen4_gguf(model):      # the GGUF builds (UD-Q4_K_XL, UD-IQ4_XS, UD-IQ3_XXS, UD-IQ3_S): Unsloth's file, prepared by setup (the trunk view next to the shards, then the MTP rt folder)
+         from strata_control import qwen4_family
+         folder = Path(model_dir)
+         trunk = folder / qwen4_family.gguf_trunk_view(model)
+diff --git a/terminal/strata_cli/launch/modelstate.py b/terminal/strata_cli/launch/modelstate.py
+index c5b7f4e7c..3ec50cccd 100644
+--- a/terminal/strata_cli/launch/modelstate.py
++++ b/terminal/strata_cli/launch/modelstate.py
+@@ -239,7 +239,7 @@ def assess(catalog, family: str | None, model: str | None, *, vision: str = "off
+         if family in ("hy4-flash", "inkling-2-mini", "ling-3.2-air", "qwen4-35b-a3b"):
+             from strata_control import hy4_family, inkling_family, ling32_family, qwen4_family
+             fam_mod = inkling_family if family == "inkling-2-mini" else ling32_family if family == "ling-3.2-air" else qwen4_family if family == "qwen4-35b-a3b" else hy4_family
+-            if family == "qwen4-35b-a3b" and fam_mod.is_gguf_build(model):      # a GGUF build (UD-Q4_K_XL, UD-IQ4_XS, UD-IQ3_XXS): Unsloth's file, in two shards (shard 2 holds the PLE table), the MTP gguf, the picture reader
++            if family == "qwen4-35b-a3b" and fam_mod.is_gguf_build(model):      # a GGUF build (UD-Q4_K_XL, UD-IQ4_XS, UD-IQ3_XXS, UD-IQ3_S): Unsloth's file, in two shards (shard 2 holds the PLE table), the MTP gguf, the picture reader
+                 from strata_control import qwen4_fit
+                 gfiles = fam_mod.gguf_files(model)
+                 st.on_disk_gb = sum(p.stat().st_size for p in (folder / gfiles[r][0] for r in ("shard1", "shard2")) if p.is_file()) / 1e9
+diff --git a/terminal/strata_cli/launch/settings.py b/terminal/strata_cli/launch/settings.py
+index d1229d098..d12093f47 100644
+--- a/terminal/strata_cli/launch/settings.py
++++ b/terminal/strata_cli/launch/settings.py
+@@ -573,7 +573,7 @@ def check_qwen4(s: LaunchSettings, *, vram_gb: float | None, ram_gb: float | Non
+ 
+ 
+ def _check_qwen4_gguf(s: LaunchSettings, *, vram_gb, ram_gb, disk_free_gb=None, unified=False, vendor=None, cards=None) -> list[Notice]:
+-    """Qwen4-35B-A3B's Unsloth GGUF builds (UD-Q4_K_XL, UD-IQ4_XS, UD-IQ3_XXS; community-supported; the same engine, one rule for all three): the card's engine row (no memory paragraph: the owner's rule), the K/V word,
++    """Qwen4-35B-A3B's Unsloth GGUF builds (UD-Q4_K_XL, UD-IQ4_XS, UD-IQ3_XXS, UD-IQ3_S; community-supported; the same engine, one rule for every quant): the card's engine row (no memory paragraph: the owner's rule), the K/V word,
+     the --ple word that does not apply, and the Loop help."""
+     out: list[Notice] = []
+     try:
+diff --git a/terminal/strata_control/qwen4_family.py b/terminal/strata_control/qwen4_family.py
+index 976ab9e40..59eaa1474 100644
+--- a/terminal/strata_control/qwen4_family.py
++++ b/terminal/strata_control/qwen4_family.py
+@@ -551,7 +551,8 @@ FILES = {
+ BUILD_ABOUT = {
+     "UD-Q4_K_XL": "Unsloth's UD-Q4_K_XL GGUF of the model (community-supported); prepared for the engine at install",
+     "UD-IQ4_XS": "Unsloth's UD-IQ4_XS GGUF of the model (community-supported): faster, fits fully on a 24 GB card; prepared for the engine at install",
+-    "UD-IQ3_XXS": "Unsloth's UD-IQ3_XXS GGUF of the model (community-supported): the smallest, for 12 to 16 GB cards; prepared for the engine at install",
++    "UD-IQ3_XXS": "Unsloth's UD-IQ3_XXS GGUF of the model (community-supported): a small pick, for 12 to 16 GB cards; prepared for the engine at install",
++    "UD-IQ3_S": "Unsloth's UD-IQ3_S GGUF of the model (community-supported): the middle of the small quants, 4.07 bits a weight against UD-IQ3_XXS's 3.83, and its routed expert tensors 15.97 GB against UD-IQ3_XXS's 14.63 GB (3.85 bits a weight in the trunk view the engine loads); prepared for the engine at install",
+     "UD-Q5_K_XL": "Unsloth's UD-Q5_K_XL GGUF of the model (community-supported); prepared for the engine at install",
+     "UD-Q6_K_XL": "Unsloth's UD-Q6_K_XL GGUF of the model (community-supported); prepared for the engine at install",
+     "UD-Q8_K_XL": "Unsloth's UD-Q8_K_XL GGUF of the model (community-supported); prepared for the engine at install",
+@@ -565,7 +566,7 @@ BUILD_ABOUT = {
+ #: ONE table.  The files: the model in two shards (shard 2 holds the PLE table, per_layer_token_embd 11.5 GB IQ4_NL, which the engine reads with --ple-gguf), the MTP sidecar
+ #: MTP/mtp-Qwen4-35B-A3B-Q8_0.gguf (setup builds the engine's rt file from it with tools/mtp_qwen4_rt.py) and mmproj-BF16.gguf for pictures.  Install runs tools/qwen4_split_gguf.py (it writes a
+ #: 40-block trunk view, trunk40.gguf) and then iq_pack.  Engine argv: --native trunk40.gguf --native-dense-gguf trunk40.gguf --ple-gguf <shard 2>, plus --mtp <rt> --spec 4.
+-GGUF_BUILDS = ("UD-Q4_K_XL", "UD-IQ4_XS", "UD-IQ3_XXS", "UD-Q5_K_XL", "UD-Q6_K_XL", "UD-Q8_K_XL")      # Unsloth's quants (owner 2026-12-04: "all quants able to be picked"; 0.2.27: "Q5, Q6, Q8 so people have a choice"); the first is the default pick
++GGUF_BUILDS = ("UD-Q4_K_XL", "UD-IQ4_XS", "UD-IQ3_XXS", "UD-IQ3_S", "UD-Q5_K_XL", "UD-Q6_K_XL", "UD-Q8_K_XL")      # Unsloth's quants (owner 2026-12-04: "all quants able to be picked"; 0.2.27: "Q5, Q6, Q8 so people have a choice"; UD-IQ3_S: a small pick added 2026-12-07, placed by the size of the download); the first is the default pick
+ GGUF_BUILD = "UD-Q4_K_XL"                                     # the default GGUF build (the old single name: every caller that names no quant means this one)
+ GGUF_TITLE = "UD-Q4_K_XL (Unsloth GGUF)"
+ ALL_BUILDS = BUILDS + GGUF_BUILDS
+@@ -579,8 +580,12 @@ GGUF_QUANTS = {
+                    "shard1": ("Qwen4-35B-A3B-UD-Q4_K_XL-00001-of-00002.gguf", 24_719_106_144, "c70ce391c1a6bb464837e52c5c5648292cb48b7ab38fb01b2238ed0676b97cb8")},
+     "UD-IQ4_XS": {"title": "UD-IQ4_XS (Unsloth GGUF)", "hint": "faster, fits fully on a 24 GB card", "top1": 0.9705, "kl": 0.0207, "vram_min_gib": 20.0, "extra_gb": 23.0, "trunk_view": 20_000_000_000, "pack": 800_000_000,
+                   "shard1": ("Qwen4-35B-A3B-UD-IQ4_XS-00001-of-00002.gguf", 20_516_282_464, "513d029c8c267ee07c9d6742dd9958629bb73d4046604524ce3a6734b813120c")},
+-    "UD-IQ3_XXS": {"title": "UD-IQ3_XXS (Unsloth GGUF)", "hint": "the smallest, for 12 to 16 GB cards", "top1": 0.9644, "kl": 0.0337, "vram_min_gib": 16.0, "extra_gb": 19.5, "trunk_view": 16_728_177_792, "pack": 819_744_211,
++    "UD-IQ3_XXS": {"title": "UD-IQ3_XXS (Unsloth GGUF)", "hint": "a small pick, for 12 to 16 GB cards", "top1": 0.9644, "kl": 0.0337, "vram_min_gib": 16.0, "extra_gb": 19.5, "trunk_view": 16_728_177_792, "pack": 819_744_211,
+                    "shard1": ("Qwen4-35B-A3B-UD-IQ3_XXS-00001-of-00002.gguf", 17_214_963_808, "5dd9d1b30830d9573649aa1d2d2e5a6533e2f6c8eba27bd6e042c6a2adb50ecb")},
++    # UD-IQ3_S (added 2026-12-07): the middle of the small quants.  Its shard 2 is the SAME IQ4_NL PLE table as the default's (the HF LFS oids at the pinned revision match), so nothing new goes into GGUF_PLE_SHARDS.
++    # top1 / kl are None until the golden probe runs; trunk_view and pack are the sizes the 2026-12-07 install wrote (the turing box), extra_gb = the files the install writes (the trunk view and the pack) plus about 2 GB of slack; the shard-1 download is on top of it.
++    "UD-IQ3_S": {"title": "UD-IQ3_S (Unsloth GGUF)", "hint": "the middle of the small quants: 4.07 bits a weight (UD-IQ3_XXS: 3.83)", "top1": None, "kl": None, "vram_min_gib": 17.0, "extra_gb": 20.6, "trunk_view": 17_802_148_992, "pack": 819_743_042,
++                 "shard1": ("Qwen4-35B-A3B-UD-IQ3_S-00001-of-00002.gguf", 18_288_935_008, "63ad2e3c3a7c34cc35d68f94e57a9de3b809831f869510fc2a31663874f21f74")},
+     # 0.2.27 (Q4-UD): the Q5 / Q6 / Q8 quants.  trunk_view and pack are the sizes the install wrote (5090 box, 2026-12-04); extra_gb = trunk view + pack + about 2 GB for the drafter runtime.  top1 / kl (None = not run yet), vram_min_gib: see the notes.  An MoE: the trunk that does not fit
+     # the card streams from RAM / SSD, so vram_min_gib is only the "everything on the card" floor (a hint, never a block).  `ple` names the PLE table shard of the quant (GGUF_PLE_SHARDS: it is NOT the same file in every quant).
+     "UD-Q5_K_XL": {"title": "UD-Q5_K_XL (Unsloth GGUF)", "hint": "higher quality", "top1": 0.9792, "kl": 0.0128, "vram_min_gib": 31.0, "extra_gb": 30.0, "trunk_view": 27_130_969_216, "pack": 819_744_320, "ple": "Q5_1",
+@@ -590,7 +595,7 @@ GGUF_QUANTS = {
+     "UD-Q8_K_XL": {"title": "UD-Q8_K_XL (Unsloth GGUF)", "hint": "the highest quality Unsloth publishes", "top1": 0.9797, "kl": 0.0120, "vram_min_gib": 60.0, "extra_gb": 44.5, "trunk_view": 38_811_802_752, "pack": 3_629_897_138, "ple": "Q8_0",
+                    "shard1": ("Qwen4-35B-A3B-UD-Q8_K_XL-00001-of-00002.gguf", 40_530_169_952, "fd55f4db710a8b485d1cbc9fdf251e3e66291c23b97c7215cd97f327687fa9c7")},
+ }
+-#: THE PLE table shards (shard 2 of the Unsloth GGUFs), by the table's type: key -> (local name, bytes, sha256 = the HF LFS oid, the repo path).  IQ4_NL is the old shard 2 of the Q2-Q4 quants (the name it always had, so an
++#: THE PLE table shards (shard 2 of the Unsloth GGUFs), by the table's type: key -> (local name, bytes, sha256 = the HF LFS oid, the repo path).  IQ4_NL is the old shard 2 of the IQ3 and Q4 quants (the name it always had, so an
+ #: existing UD-Q4_K_XL install is complete); the Q5_1 table is the Q5_K_{S,M,XL} one and the Q8_0 table the Q6_K / Q6_K_XL / Q8_K_XL / Q8_0 one.  Byte-identical across the quants that share a type: one local name,
+ #: fetched from the first quant's folder.  The engine's PLE reader takes all three (engine/src/kernels/ngram.cpp kPleFormats); the fit rule counts the bigger table (qwen4_fit.gguf_ple_bytes).
+ GGUF_PLE_SHARDS = {
+diff --git a/terminal/strata_control/qwen4_fit.py b/terminal/strata_control/qwen4_fit.py
+index 4edf60856..9e0a43462 100644
+--- a/terminal/strata_control/qwen4_fit.py
++++ b/terminal/strata_control/qwen4_fit.py
+@@ -29,7 +29,7 @@ ORDER = ("Compact", "Balanced", "Ultra")          # smallest first: the builds t
+ #: the fourth build, Unsloth's UD-Q4_K_XL GGUF (owner, 2026-12-04): NEVER recommended by the rule, offered next to the three; ESTIMATE until Q4-GGUF sends the real sizes.  Its trunk is read
+ #: from the card like a build; shard 2 holds the PLE table (11.5 GB IQ4_NL), which the engine reads with --ple-gguf, so no separate PLE file is downloaded for it.
+ GGUF_BUILD = "UD-Q4_K_XL"
+-GGUF_QUANT_NAMES = ("UD-Q4_K_XL", "UD-IQ4_XS", "UD-IQ3_XXS", "UD-Q5_K_XL", "UD-Q6_K_XL", "UD-Q8_K_XL")      # the same as qwen4_family.GGUF_BUILDS (a test pins it); the per-quant numbers are qwen4_family.GGUF_QUANTS
++GGUF_QUANT_NAMES = ("UD-Q4_K_XL", "UD-IQ4_XS", "UD-IQ3_XXS", "UD-IQ3_S", "UD-Q5_K_XL", "UD-Q6_K_XL", "UD-Q8_K_XL")      # the same as qwen4_family.GGUF_BUILDS (a test pins it); the per-quant numbers are qwen4_family.GGUF_QUANTS
+ GGUF_TRUNK_BYTES = 24_719_106_144          # shard 1 of the DEFAULT build (the model without the PLE table), the real size; gguf_trunk_bytes(build) for each quant
+ GGUF_PLE_BYTES = 11_520_258_240            # shard 2: the per_layer_token_embd (IQ4_NL), the real size
+ GGUF_PLE_BYTES_BY_KIND = {"IQ4_NL": GGUF_PLE_BYTES, "Q5_1": 15_360_344_256, "Q8_0": 21_760_487_616}      # the PLE table of each type (qwen4_family.GGUF_PLE_SHARDS pins the same numbers)
+diff --git a/terminal/tools/test_setup_qwen4.py b/terminal/tools/test_setup_qwen4.py
+index 610bfafc0..857ba1626 100644
+--- a/terminal/tools/test_setup_qwen4.py
++++ b/terminal/tools/test_setup_qwen4.py
+@@ -56,7 +56,7 @@ def qwen4_switch(released: bool):
+ class Table(unittest.TestCase):
+     def test_the_family_matches_the_data(self):
+         fam = setup.QWEN4_FAMILIES["qwen4-35b-a3b"]
+-        self.assertEqual(list(fam["models"]), ["Compact", "Balanced", "Ultra", "UD-Q4_K_XL", "UD-IQ4_XS", "UD-IQ3_XXS", "UD-Q5_K_XL", "UD-Q6_K_XL", "UD-Q8_K_XL"])
++        self.assertEqual(list(fam["models"]), ["Compact", "Balanced", "Ultra", "UD-Q4_K_XL", "UD-IQ4_XS", "UD-IQ3_XXS", "UD-IQ3_S", "UD-Q5_K_XL", "UD-Q6_K_XL", "UD-Q8_K_XL"])
+         self.assertEqual((fam["arch"], fam["tag"], fam["name"], fam["title"]), (qwen4_family.ARCH, "qwen4-35b-a3b-", "qwen4-35b-a3b", "Qwen Qwen4-35B-A3B"))
+         self.assertTrue(fam["qwen4"])
+         for name, (size, sha) in qwen4_family.FILES.items():
+@@ -685,7 +685,7 @@ class GgufBuild(unittest.TestCase):
+         self.assertTrue(setup.qwen4_defer_drafter(ns(mtp=None, drafting="auto"), "auto", True))
+ 
+     def test_the_family_lists_six_builds_and_the_rule_never_recommends_an_unsloth_quant(self):
+-        self.assertEqual(list(setup.QWEN4_FAMILIES["qwen4-35b-a3b"]["models"]), ["Compact", "Balanced", "Ultra", "UD-Q4_K_XL", "UD-IQ4_XS", "UD-IQ3_XXS", "UD-Q5_K_XL", "UD-Q6_K_XL", "UD-Q8_K_XL"])
++        self.assertEqual(list(setup.QWEN4_FAMILIES["qwen4-35b-a3b"]["models"]), ["Compact", "Balanced", "Ultra", "UD-Q4_K_XL", "UD-IQ4_XS", "UD-IQ3_XXS", "UD-IQ3_S", "UD-Q5_K_XL", "UD-Q6_K_XL", "UD-Q8_K_XL"])
+         for vram, ram in ((8.0, 16), (16.0, 32), (24.0, 64), (32.0, 128), (96.0, 256)):
+             self.assertNotIn(qwen4_fit.recommend(vram, ram)["build"], qwen4_family.GGUF_BUILDS)
+         self.assertEqual(qwen4_family.model_key("UD-Q4_K_XL"), "qwen4-35b-a3b-ud-q4_k_xl")
+@@ -722,7 +722,7 @@ class GgufBuild(unittest.TestCase):
+         self.assertTrue(any("no pinned size or SHA-256" in s for s in says), says)     # nothing is verified by hash yet: said plainly
+ 
+     def test_each_quant_installs_with_the_same_flow_and_its_own_files(self):
+-        for quant in ("UD-IQ4_XS", "UD-IQ3_XXS", "UD-Q5_K_XL", "UD-Q6_K_XL", "UD-Q8_K_XL"):
++        for quant in ("UD-IQ4_XS", "UD-IQ3_XXS", "UD-IQ3_S", "UD-Q5_K_XL", "UD-Q6_K_XL", "UD-Q8_K_XL"):
+             with self.subTest(quant=quant):
+                 rc, w, says, ran, downloaded, root = self.run_install(model=quant)
+                 self.assertEqual(rc, 0)
+@@ -753,7 +753,7 @@ class GgufBuild(unittest.TestCase):
+                 self.assertTrue(any(f"{quant} (Unsloth GGUF)" in s or f"Unsloth's {quant} GGUF" in s for s in says), says)
+ 
+     def test_the_second_quant_finds_the_shared_files_already_there(self):
+-        for quant in ("UD-IQ4_XS", "UD-IQ3_XXS"):
++        for quant in ("UD-IQ4_XS", "UD-IQ3_XXS", "UD-IQ3_S"):
+             self.assertEqual(qwen4_family.gguf_files(quant)["shard2"], qwen4_family.gguf_files("UD-Q4_K_XL")["shard2"])        # one local name, one size, one hash: never downloaded twice
+             self.assertEqual(qwen4_family.gguf_files(quant)["mmproj"], qwen4_family.gguf_files("UD-Q4_K_XL")["mmproj"])
+             self.assertEqual(qwen4_family.gguf_remote(quant)["shard2"], qwen4_family.gguf_remote("UD-Q4_K_XL")["shard2"])
+@@ -761,7 +761,7 @@ class GgufBuild(unittest.TestCase):
+             self.assertEqual(setup.qwen4_gguf_urls("shard1", quant)[-1], f"https://huggingface.co/{qwen4_family.GGUF_REPO}/resolve/{qwen4_family.GGUF_REVISION}/{quant}/Qwen4-35B-A3B-{quant}-00001-of-00002.gguf")
+ 
+     def test_the_quant_table_has_every_pin_filled(self):
+-        self.assertEqual(qwen4_family.GGUF_BUILDS, ("UD-Q4_K_XL", "UD-IQ4_XS", "UD-IQ3_XXS", "UD-Q5_K_XL", "UD-Q6_K_XL", "UD-Q8_K_XL"))
++        self.assertEqual(qwen4_family.GGUF_BUILDS, ("UD-Q4_K_XL", "UD-IQ4_XS", "UD-IQ3_XXS", "UD-IQ3_S", "UD-Q5_K_XL", "UD-Q6_K_XL", "UD-Q8_K_XL"))
+         self.assertEqual(set(qwen4_family.GGUF_QUANTS), set(qwen4_family.GGUF_BUILDS))
+         self.assertEqual(qwen4_family.GGUF_BUILD, qwen4_family.GGUF_BUILDS[0])                      # the default pick keeps the old name
+         self.assertEqual(qwen4_family.GGUF_FILES["shard1"], qwen4_family.GGUF_QUANTS["UD-Q4_K_XL"]["shard1"])
+@@ -778,7 +778,7 @@ class GgufBuild(unittest.TestCase):
+             self.assertEqual(qwen4_family.build_of_model_name("qwen4-35b-a3b-" + b.lower()), b)
+             self.assertTrue(qwen4_family.is_gguf_build(b) and qwen4_family.is_qwen4_model_path(name))
+             self.assertEqual(qwen4_family.gguf_files_of(True, build=b)[0], name)
+-        self.assertEqual(len({qwen4_family.gguf_trunk_view(b) for b in qwen4_family.GGUF_BUILDS}), 6)
++        self.assertEqual(len({qwen4_family.gguf_trunk_view(b) for b in qwen4_family.GGUF_BUILDS}), 7)
+         self.assertEqual(qwen4_family.gguf_trunk_view("UD-Q4_K_XL"), qwen4_family.GGUF_TRUNK_VIEW)          # an earlier install is still found
+         self.assertEqual(qwen4_fit.GGUF_QUANT_NAMES, qwen4_family.GGUF_BUILDS)
+         for b in qwen4_family.GGUF_BUILDS:                                                                  # the same engine argv for every quant: only the trunk's name differs
+@@ -786,8 +786,8 @@ class GgufBuild(unittest.TestCase):
+             self.assertEqual([x for x in a if x != f"/f/{b}.gguf"], [x for x in qwen4_family.gguf_engine_args("/f/x.gguf", "/f/s2.gguf", pack="/p", profile="/f/prof", ctx=65536) if x != "/f/x.gguf"])
+ 
+     def test_the_ple_shard_is_per_quant(self):
+-        """Unsloth's shard 2 is NOT one file: IQ4_NL (Q2-Q4), Q5_1 (Q5_K_*), Q8_0 (Q6_K*, Q8*): name, size and sha256 pinned per quant, the fit counts the bigger table."""
+-        want = {"UD-Q4_K_XL": "IQ4_NL", "UD-IQ4_XS": "IQ4_NL", "UD-IQ3_XXS": "IQ4_NL", "UD-Q5_K_XL": "Q5_1", "UD-Q6_K_XL": "Q8_0", "UD-Q8_K_XL": "Q8_0"}
++        """Unsloth's shard 2 is NOT one file: IQ4_NL (IQ3, IQ4), Q5_1 (Q5_K_*), Q8_0 (Q6_K*, Q8*): name, size and sha256 pinned per quant, the fit counts the bigger table."""
++        want = {"UD-Q4_K_XL": "IQ4_NL", "UD-IQ4_XS": "IQ4_NL", "UD-IQ3_XXS": "IQ4_NL", "UD-IQ3_S": "IQ4_NL", "UD-Q5_K_XL": "Q5_1", "UD-Q6_K_XL": "Q8_0", "UD-Q8_K_XL": "Q8_0"}
+         for b, kind in want.items():
+             self.assertEqual(qwen4_family.gguf_ple_kind(b), kind, b)
+             name, size, sha = qwen4_family.gguf_files(b)["shard2"]
+@@ -952,7 +952,7 @@ class GgufBuild(unittest.TestCase):
+             size = s.own_size("qwen4-35b-a3b", "UD-Q4_K_XL")
+             self.assertTrue(size["qwen4"])
+             self.assertEqual(size["format"], "gguf")
+-            self.assertEqual(s.sizes_of(setup.MODELS, "qwen4-35b-a3b")[-6:], ["UD-Q4_K_XL", "UD-IQ4_XS", "UD-IQ3_XXS", "UD-Q5_K_XL", "UD-Q6_K_XL", "UD-Q8_K_XL"])
++            self.assertEqual(s.sizes_of(setup.MODELS, "qwen4-35b-a3b")[-7:], ["UD-Q4_K_XL", "UD-IQ4_XS", "UD-IQ3_XXS", "UD-IQ3_S", "UD-Q5_K_XL", "UD-Q6_K_XL", "UD-Q8_K_XL"])
+             row = s.qwen4_fit_row("UD-Q4_K_XL", 64.0, [{"vendor": "nvidia", "vram_gb": 24.0, "arch": "86", "usable": True}])
+             self.assertFalse(row["recommended"])
+             self.assertEqual(row["mode"], "hybrid")
+@@ -991,7 +991,7 @@ class ConfigAndCatalog(unittest.TestCase):
+             size = s.own_size("qwen4-35b-a3b", "Compact")
+             self.assertEqual(size["download_gb"], round((11_489_329_152 + 11_520_226_288 + 893_190_144 + 375_226_368) / 1e9, 1))     # model + PLE-Q4 + Vision + MTP
+             self.assertTrue(size["qwen4"])
+-            self.assertEqual(s.sizes_of(setup.MODELS, "qwen4-35b-a3b"), ["Compact", "Balanced", "Ultra", "UD-Q4_K_XL", "UD-IQ4_XS", "UD-IQ3_XXS", "UD-Q5_K_XL", "UD-Q6_K_XL", "UD-Q8_K_XL"])
++            self.assertEqual(s.sizes_of(setup.MODELS, "qwen4-35b-a3b"), ["Compact", "Balanced", "Ultra", "UD-Q4_K_XL", "UD-IQ4_XS", "UD-IQ3_XXS", "UD-IQ3_S", "UD-Q5_K_XL", "UD-Q6_K_XL", "UD-Q8_K_XL"])
+         with qwen4_switch(False), mock.patch.object(M.Strata, "data_dir", return_value=Path(tempfile.gettempdir()) / "no-such-strata-dir"):
+             fams = M.Strata(HERE.parent).own_families()
+             self.assertNotIn("qwen4-35b-a3b", fams)

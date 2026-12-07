@@ -152,7 +152,7 @@ install checks the fetch against.
 
 ## The 2026-12-07 re-export, and the per-build revision pin that followed it
 
-On 2026-12-07 (21:12 UTC the last commit landed) Unsloth re-exported every shard 1 in
+On 2026-12-07 (21:12 UTC for the last commit of the run) Unsloth re-exported every shard 1 in
 `unsloth/Qwen4-35B-A3B-GGUF`, under the commit message "Official Qwen4 MTP update"; the repo tip is
 now `252c8a4e6592fd0e6e9a603f0230eb55eddcbe5c`.  The UD-IQ3_S shard was overwritten on this box the
 next morning and verified before anything was changed in the code:

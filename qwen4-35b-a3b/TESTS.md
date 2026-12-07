@@ -80,6 +80,31 @@ Result: **2695 tests, 2547 pass, 0 fail, 2 skipped, 146 todo**; `tsc --noEmit` e
 about: `split-qa2-skills` failed in a first full run and passed standalone twice, so a single full-suite
 failure there is noise, not a break.
 
+## The re-pin run (2026-12-08, `63b9124e7`)
+
+The same surface again against the HEAD worktree, after moving `UD-IQ3_S`'s revision pin:
+
+| file | `0ef5f31e7` | with the re-pin |
+|---|---|---|
+| `tools/test_setup_qwen4.py` | 89 / **12 failures** | 89 / **12 failures** (identical names) |
+| `tools/test_qwen4_offered_builds.py` | 5 / OK | 5 / OK |
+| `tools/test_download_source.py` | OK | OK |
+| `tools/test_mtp_fetch_slow.py` | OK | OK |
+| `tools/test_strata_mcp.py` | 65 / OK (1 skipped) | 65 / OK (1 skipped) |
+| `tools/test_iq_pack.py`, `test_setup_menu.py`, `test_setup_choices.py` | OK | OK |
+| `tests/terminal/test_q4_ram_reserve.py` | 6 / **2 failures** | 6 / **2 failures** |
+| `tests/terminal/test_qwen4_fit.py` | 52 / **3 failures** | 52 / **3 failures** |
+| `tests/terminal/test_qwen4_launch.py` | 56 / **4 failures** | 56 / **4 failures** |
+| `app/host`: `node --test tests/`, `tsc --noEmit` | 2695 / 2547 pass / 0 fail | `qwen4-family.test.mjs` 23 / 23 pass, `tsc` exit 0 |
+
+`tools/test_download_source.py` and `tools/test_mtp_fetch_slow.py` matter here specifically: they build
+download URLs per build, so they are the check that routing the address through `gguf_revision(build)`
+did not break the fallback path for builds that have no override.
+
+The full JS run on the workstation's stripped copy reports 36 failures, all of them the copy's own gaps
+(`app/desktop/src-tauri/...` and similar files that were never synced) -- the earlier clean run had the
+full tree.  The qwen4 mirror test itself is green, which is what this change touches.
+
 ## What was verified about the change itself
 
 * `GGUF_BUILDS` == `qwen4_fit.GGUF_QUANT_NAMES` == `server/qwen4.mjs` == `src/lib/qwen4.ts`, in the same

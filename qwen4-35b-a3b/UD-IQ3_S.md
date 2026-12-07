@@ -4,7 +4,8 @@ Added 2026-12-07 (+08:00).  Offered to the setup menu, the app screens and `stra
 `UD-IQ3_S`; the run config it produces is `qwen4-35b-a3b-ud-iq3_s`.  **Committed** 2026-12-07 as
 `0ef5f31e7` on branch `qwen4-ud-quants` (one commit ahead of `209be8e61`, 11 files, 37 insertions,
 32 deletions) and pushed to `https://github.com/mmaravillo/Strata`, a fork of `Niko1221/Strata`.  The
-fork's `main` and upstream's `main` are untouched.
+fork's `main` and upstream's `main` are untouched.  A second commit followed it the next day,
+`63b9124e7`, after upstream re-exported its GGUF files (see "The 2026-12-07 re-export" below).
 
 ## Where the numbers came from
 
@@ -18,7 +19,7 @@ Nothing was assumed from the quant's name.  Two sources, both re-run on 2026-12-
   the same revision for the comparison).  `quantscope`'s own line: file names are recipe labels, the
   header is the ground truth.
 
-| file | bytes | LFS oid (sha256) |
+| file (all at the pin in force when the row was written, `85a51187`) | bytes | LFS oid (sha256) |
 |---|---|---|
 | `UD-IQ3_S/Qwen4-35B-A3B-UD-IQ3_S-00001-of-00002.gguf` | 18,288,935,008 | `63ad2e3c3a7c34cc35d68f94e57a9de3b809831f869510fc2a31663874f21f74` |
 | shard 2 (the IQ4_NL PLE table, same in `UD-Q4_K_XL`, `UD-IQ3_XXS`, `UD-IQ3_S`) | 11,520,258,240 | `419b93856e79a6f2338160d98d3b6b75042c57786af92c3010405b7b808dc4b4` |
@@ -149,13 +150,59 @@ on-disk figures overlap rather than partitioning the download, and the pool's 64
 Nothing on disk here equals 18,288,935,008; that number is only the download, and it is the figure the
 install checks the fetch against.
 
+## The 2026-12-07 re-export, and the per-build revision pin that followed it
+
+On 2026-12-07 (21:12 UTC the last commit landed) Unsloth re-exported every shard 1 in
+`unsloth/Qwen4-35B-A3B-GGUF`, under the commit message "Official Qwen4 MTP update"; the repo tip is
+now `252c8a4e6592fd0e6e9a603f0230eb55eddcbe5c`.  The UD-IQ3_S shard was overwritten on this box the
+next morning and verified before anything was changed in the code:
+
+    sha256sum ~/Strata-data/models/qwen4-35b-a3b/Qwen4-35B-A3B-UD-IQ3_S-00001-of-00002.gguf
+    # f90fbe8b2910dab37fb5302320f68282c760370834011f3b914f07641f02380b   -- the LFS oid the file API reports
+    # for that path at 252c8a4e, at the same 18,288,935,008 bytes
+
+**What the re-export actually changed.**  Range reads over HTTP, comparing the file at the old pin with
+the file at the new one:
+
+    https://huggingface.co/unsloth/Qwen4-35B-A3B-GGUF/resolve/<rev>/UD-IQ3_S/Qwen4-35B-A3B-UD-IQ3_S-00001-of-00002.gguf
+
+* The GGUF header (`0..11,006,560` bytes) is byte-identical: same 911 tensor names, types, dimensions
+  and offsets, so bits-per-weight and every tensor figure in this note are unchanged.
+* Differing bytes are confined to one absolute range, `17040640096..17522090080` (486,792,192 bytes),
+  which is the tensors named `blk.40.*` -- the in-file MTP block.  15 of 16 probes inside it differ;
+  every probe outside it, including into the routed expert tables, compares equal.
+* The sidecar drafter file was re-uploaded too; its pin was left where it is, because nothing on this
+  box uses it and its new bytes have not been checked here.
+
+So the trunk view this box serves (`trunk40-UD-IQ3_S.gguf`, built 2026-12-07 from the old revision) is
+still the right file: `qwen4_split_gguf.py` drops `blk.40`, and the bytes it kept are the same bytes.
+Nothing was re-split, re-packed or restarted; the running server never reads shard 1.
+
+**The pin.**  `GGUF_REVISION` stays at `85a51187d937d87d799be9a10fa30732ee31432c`.  Repinning the whole
+family would point six downloads at bytes nobody here compared, for an upstream change nobody here has
+measured.  Instead the revision is now a property of a build:
+
+    GGUF_BUILD_REVISIONS = {"UD-IQ3_S": "252c8a4e6592fd0e6e9a603f0230eb55eddcbe5c"}
+
+    def gguf_revision(build=None) -> str      # the build's own revision when it has one, else GGUF_REVISION
+
+`setup.py`'s `qwen4_gguf_urls` builds its address from `gguf_revision(build)` rather than from the
+family constant, and the two URL tests ask each build for its revision instead of assuming one revision
+for the family.  Committed as `63b9124e7` ("qwen4-35b-a3b: pin one build's revision, not the whole
+family"), 4 files `+26 / -6`, pushed on top of `0ef5f31e7`.
+
+The `.done` mark beside the shard on this box was rewritten to the new sha, so setup's "already here and
+checked" test (`f"sha256 {sha}" in mark_text(p)`) agrees with the new pin.  Note the gap this closes:
+setup's integrity check compares size and tensor layout, never the sha of a file already on disk, so a
+stale mark would have passed while the pin said something else.
+
 ## What the catalog row says
 
     "UD-IQ3_S": {"title": "UD-IQ3_S (Unsloth GGUF)",
                  "hint": "the middle of the small quants: 4.07 bits a weight (UD-IQ3_XXS: 3.83)",
                  "top1": None, "kl": None, "vram_min_gib": 17.0, "extra_gb": 20.6,
                  "trunk_view": 17_802_148_992, "pack": 819_743_042,
-                 "shard1": ("Qwen4-35B-A3B-UD-IQ3_S-00001-of-00002.gguf", 18_288_935_008, "63ad2e3c...")}
+                 "shard1": ("Qwen4-35B-A3B-UD-IQ3_S-00001-of-00002.gguf", 18_288_935_008, "f90fbe8b...")}
 
 * `top1` and `kl` are **`null`**: the golden probe has not been run for this quant, and no text in the
   tree may claim one quant is better than another.  They stay `null` until the probe runs.
@@ -228,8 +275,9 @@ qwen4-ud-quants`.  Since `209be8e61` is already in the fork's history, the trans
 
 ## How to re-check any of this
 
-    # sizes and oids at the pinned revision
-    curl -s 'https://huggingface.co/api/models/unsloth/Qwen4-35B-A3B-GGUF/tree/85a51187d937d87d799be9a10fa30732ee31432c/UD-IQ3_S'
+    # sizes and oids: ask the folder at the revision it is pinned to (UD-IQ3_S: 252c8a4e..., the others 85a51187...)
+    REV=$(cd ~/Strata/terminal && .venv/bin/python -c "import strata_control.qwen4_family as F; print(F.gguf_revision('UD-IQ3_S'))")
+    curl -s "https://huggingface.co/api/models/unsloth/Qwen4-35B-A3B-GGUF/tree/$REV/UD-IQ3_S"
 
     # tensor types and bits-per-weight of a local GGUF
     cd ~/Strata/terminal && .venv/bin/python tools/quantscope.py ~/Strata-data/models/qwen4-35b-a3b/trunk40-UD-IQ3_S.gguf

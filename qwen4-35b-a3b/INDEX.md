@@ -20,14 +20,16 @@ context **131072** (128K), K/V **int8** with 4096 cells
 per QSA layer resident in VRAM, drafting **off**, and the CPU picture reader capped at 1024 tokens.
 Engine 0.1.75.1, Strata 0.2.28.  The code that offers this quant to the setup menu and the app screens is
 **committed**: `0ef5f31e7` on branch `qwen4-ud-quants` in `~/Strata` (11 files, 37 insertions, 32
-deletions, one commit ahead of `209be8e61`), pushed to the fork at
-`https://github.com/mmaravillo/Strata`.
+deletions), with one commit on top of it, `63b9124e7`, which pins the revision this quant's files are
+fetched from after upstream re-exported them on 2026-12-07.  Both are pushed to the fork at
+`https://github.com/mmaravillo/Strata`; the fork's `main` and upstream's `main` are untouched.
 
 ## What the numbers here are, and what they are not
 
 Every figure in these notes was read off a file, a config, a log or a command run on this box: the
-download sizes and SHA-256s come from the Hugging Face file API at the revision the code pins
-(`GGUF_REVISION 85a51187d937d87d799be9a10fa30732ee31432c`), the tensor numbers come from
+download sizes and SHA-256s come from the Hugging Face file API at the revision each build is pinned
+to (`GGUF_REVISION 85a51187d937d87d799be9a10fa30732ee31432c`, with `UD-IQ3_S` since 2026-12-08 on
+`252c8a4e6592fd0e6e9a603f0230eb55eddcbe5c` -- `qwen4_family.gguf_revision()` answers it), the tensor numbers come from
 `terminal/tools/quantscope.py` over the GGUF headers, and the memory and speed figures come from
 `~/Strata/terminal/strata-qwen4-35b-a3b-ud-iq3_s.log`.
 

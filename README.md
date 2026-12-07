@@ -14,13 +14,14 @@ Start at `qwen4-35b-a3b/INDEX.md`.
 | `qwen4-35b-a3b/VISION-TRANSCRIPTION.md` | the picture reader's token cap, 300 -> 1024, and what it fixed |
 | `qwen4-35b-a3b/TESTS.md` | test baselines before and after the change, and which failures are pre-existing |
 
-The Strata change these notes describe is commit `0ef5f31e7` on branch `qwen4-ud-quants` of
-[mmaravillo/Strata](https://github.com/mmaravillo/Strata), a fork of
-[Niko1221/Strata](https://github.com/Niko1221/Strata).
+The Strata changes these notes describe are `0ef5f31e7` and `63b9124e7` on branch
+`qwen4-ud-quants` of [mmaravillo/Strata](https://github.com/mmaravillo/Strata), a fork of
+[Niko1221/Strata](https://github.com/Niko1221/Strata): the first adds the quant, the second pins the
+revision its files are fetched from after upstream re-exported them.
 
 **No credentials are stored here.** The api key for port 9931 lives only in the run config on the box;
 the notes read it with a command rather than quoting it.  The notes quote a few lines of Strata source
 for context, which is fine: the upstream project is public and MIT/Apache-licensed.
 
-Machine notes are as of 2026-12-07. Timestamps in these notes are Asia/Manila (+08:00); the tzdata
+Machine notes are as of 2026-12-08. Timestamps in these notes are Asia/Manila (+08:00); the tzdata
 abbreviation for it is also "PST", which here is **Philippine** Standard Time, not Pacific.

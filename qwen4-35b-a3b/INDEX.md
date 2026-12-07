@@ -11,11 +11,6 @@ Notes for the Qwen4-35B-A3B model as it runs on this box (Proxmox LXC, NVIDIA GT
     ~/docs/qwen4-35b-a3b/CONTEXT-262K.md          the 262144-token context experiment and why it was reverted
     ~/docs/qwen4-35b-a3b/VISION-TRANSCRIPTION.md  the picture-reader token cap 300 -> 1024
     ~/docs/qwen4-35b-a3b/TESTS.md                 what the suites looked like before and after the change
-    ~/docs/qwen4-35b-a3b/UD-IQ3_S.patch           the staged change as a patch, taken 2026-12-07 22:27 +0800
-                                                  against HEAD 209be8e61: insurance against losing the index,
-                                                  not a source of truth.  Verified to apply cleanly onto a
-                                                  clean HEAD and to reproduce all 11 staged files exactly.
-                                                  Delete it once the commit lands.
 
 ## The state in one paragraph
 
@@ -23,9 +18,10 @@ The model that runs here is **Unsloth's UD-IQ3_S GGUF** of Qwen4-35B-A3B, in Str
 served on **port 9931** behind an api key (the value lives in the run config, not in these notes),
 context **131072** (128K), K/V **int8** with 4096 cells
 per QSA layer resident in VRAM, drafting **off**, and the CPU picture reader capped at 1024 tokens.
-Engine 0.1.75.1, Strata 0.2.28.  The code that offers this quant to the setup menu and the app screens
-is **staged but not committed**: branch `qwen4-ud-quants` in `~/Strata`, 11 files, 37 insertions and
-32 deletions, sitting on `209be8e61`.
+Engine 0.1.75.1, Strata 0.2.28.  The code that offers this quant to the setup menu and the app screens is
+**committed**: `0ef5f31e7` on branch `qwen4-ud-quants` in `~/Strata` (11 files, 37 insertions, 32
+deletions, one commit ahead of `209be8e61`), pushed to the fork at
+`https://github.com/mmaravillo/Strata`.
 
 ## What the numbers here are, and what they are not
 

@@ -1,7 +1,8 @@
 # Test baselines: what the suites looked like before and after
 
-Run 2026-12-07 (+08:00) on `turing`, against the staged tree and against a clean worktree of
-`209be8e61` at `/tmp/headchk/terminal`.  Comparing against HEAD is the whole point: this box has many
+Run 2026-12-07 (+08:00) on `turing`, against the working tree carrying the change (now commit
+`0ef5f31e7`) and against a clean worktree of `209be8e61` at `/tmp/headchk/terminal`.  Comparing against
+HEAD is the whole point: this box has many
 red tests that are not related to the change, and "the count went up" is not evidence of anything.
 
 ## How to run them here
@@ -14,9 +15,9 @@ red tests that are not related to the change, and "the count went up" is not evi
 `tests/terminal/*.py` need `PYTHONPATH=/home/orange/Strata/terminal` too, and `tools/*.py` import
 each other (`test_setup_qwen4` imports `setup` and `strata_mcp`).
 
-## The q4 / qwen4 surface, HEAD vs staged
+## The q4 / qwen4 surface, HEAD vs the change
 
-| file | HEAD | staged |
+| file | HEAD | with the change |
 |---|---|---|
 | `tools/test_qwen4_offered_builds.py` | 5 / OK | 5 / OK |
 | `tools/test_setup_qwen4.py` | 89 / **12 failures** | 89 / **12 failures** (identical failure names) |
@@ -63,23 +64,28 @@ Nothing that passed at HEAD fails now, and nothing changed its failure mode.  Th
 
 ## The app (TypeScript) side
 
-`app/host` has no tooling on `turing` (no `node`).  The suite was run on the workstation against a copy
-of the staged tree: sync `app/host/{src,server,tests}` and `terminal/strata_control/{qwen4_family.py,
-qwen4_fit.py}` into `/tmp/opencode/jsverify/work` (tar over ssh; the qwen4 test reads the Python files
-through `../../terminal/strata_control/*.py`), then
+`app/host` has no tooling on `turing` (no `node_modules` anywhere on the box).  The suite was run on the
+workstation against a copy of the tree: `tar` over ssh syncs `app/host/{server,src,tests}`,
+`app/host/package.json`, `terminal/strata_control/`, `terminal/setup.py`, `terminal/strata_cli/` and
+`terminal/tools/` into `/tmp/opencode/apphost-verify` (which holds the `node_modules`), then
 
-    cd work/app/host && node scripts/test.mjs
+    cd /tmp/opencode/apphost-verify/app/host && node --test tests/*.mjs
+    cd /tmp/opencode/apphost-verify/app/host && ./node_modules/.bin/tsc --noEmit
 
-Result: **2695 tests, 2547 pass, 0 fail, 148 skipped**.  `npm run typecheck` (`tsc --noEmit`) exits 0 on
-both the staged copy and the HEAD copy.  One flake to know about: `split-qa2-skills` failed in a first
-full run and passed standalone twice, so a single full-suite failure there is noise, not a break.
+The qwen4 test reads the Python files through `../../terminal/strata_control/*.py`, so a stale Python
+copy there makes it fail for the wrong reason -- that copy still carried `UD-Q2_K_XL` in
+`GGUF_QUANT_NAMES` and produced one false failure before it was re-synced.
 
-## What was verified about the staged files themselves
+Result: **2695 tests, 2547 pass, 0 fail, 2 skipped, 146 todo**; `tsc --noEmit` exits 0.  One flake to know
+about: `split-qa2-skills` failed in a first full run and passed standalone twice, so a single full-suite
+failure there is noise, not a break.
+
+## What was verified about the change itself
 
 * `GGUF_BUILDS` == `qwen4_fit.GGUF_QUANT_NAMES` == `server/qwen4.mjs` == `src/lib/qwen4.ts`, in the same
   order; title maps equal in both JS mirrors; a `GGUF_QUANTS` row and a `BUILD_ABOUT` line for all seven.
 * Every row pins shard 1 as `(name, bytes, 64-hex oid)` and the name follows its own quant.
 * The mirror test's expectations (`pyBuilds`, `QWEN4_ALL_BUILDS`, PLE-kind table, the 7-way
   distinct-trunk-view count, the `[-7:]` slice) agree with the Python lists.
-* No Qwen4 `UD-Q2_K_XL` reference anywhere in the staged index; the 9 remaining `UD-Q2_K_XL` hits in the
+* No Qwen4 `UD-Q2_K_XL` reference anywhere in the committed tree; the 9 remaining `UD-Q2_K_XL` hits in the
   repo are the Qwen3.8-Flash-Next and Inkling-2-Mini tables and the gpu/mac fit data, untouched.

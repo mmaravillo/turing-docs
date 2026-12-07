@@ -1,9 +1,10 @@
 # UD-IQ3_S: the quant added to the Qwen4-35B-A3B GGUF menu
 
 Added 2026-12-07 (+08:00).  Offered to the setup menu, the app screens and `strata launch` as
-`UD-IQ3_S`; the run config it produces is `qwen4-35b-a3b-ud-iq3_s`.  **Staged, never committed**: the
-branch `qwen4-ud-quants` still points at `209be8e61` ("Merge Control 0.1.75.2 and the 0.1.75.1 engine
-update into main"), with 11 files staged, 37 insertions and 32 deletions.
+`UD-IQ3_S`; the run config it produces is `qwen4-35b-a3b-ud-iq3_s`.  **Committed** 2026-12-07 as
+`0ef5f31e7` on branch `qwen4-ud-quants` (one commit ahead of `209be8e61`, 11 files, 37 insertions,
+32 deletions) and pushed to `https://github.com/mmaravillo/Strata`, a fork of `Niko1221/Strata`.  The
+fork's `main` and upstream's `main` are untouched.
 
 ## Where the numbers came from
 
@@ -166,7 +167,7 @@ install checks the fetch against.
 * `vram_min_gib: 17.0` is the "everything on the card" floor, a hint and never a block (this is an MoE:
   what does not fit streams from RAM/SSD).
 
-## The 11 staged files
+## The 11 files in the commit
 
 Every place the quant had to be known, and what changed there:
 
@@ -189,7 +190,7 @@ The list is duplicated in four places on purpose (Python catalog, Python fit, se
 
 ## Two comments elsewhere still under-list the quants
 
-Not staged, not functional, left for the owner's call:
+Not in the commit, not functional, left for the owner's call:
 
 * `terminal/tools/strata_mcp.py:1005` -- "(UD-Q4_K_XL, UD-IQ4_XS, UD-IQ3_XXS)" in the comment on the GGUF
   build branch of the catalog, and `:1273` -- "UD-IQ4_XS and UD-IQ3_XXS installs name Unsloth's shared PLE
@@ -204,18 +205,26 @@ Not staged, not functional, left for the owner's call:
 
 An `UD-Q2_K_XL` row, its screens, its run config `strata-qwen4-35b-a3b-ud-q2_k_xl.json`, its start script
 and its pack were tried on this box the same day and removed: it did not fit (22 GiB of RAM against a
-2.5 GiB engine floor leaves no room for its expert set alongside the KV).  It was never committed, so the
-staged diff contains no removal -- the entry existed only in the working tree for a few hours.  Its JSON,
+2.5 GiB engine floor leaves no room for its expert set alongside the KV).  It was never committed to any
+branch, so `0ef5f31e7` contains no removal of it -- the entry existed only in the working tree for a few
+hours.  Its JSON,
 script and pack were deleted by the owner, so serving it again means re-downloading about 16 GB.  Per the
 owner's decision, `GGUF_BUILDS` carries **no note about it**; the history lives here and nowhere in the
 source.
 
-## Commit draft
+## The commit
 
-`/tmp/qwen4_ud_quants_msg.txt` on this box, mirrored at `/tmp/opencode/qwen4_ud_quants_commit_msg.txt`
-on the workstation.  It describes only the UD-IQ3_S story, and quotes the corrected byte figures.
-`turing` has **no git identity** (`user.name` and `user.email` unset), so committing needs that set
-first -- and committing has deliberately not happened.
+`0ef5f31e7` ("qwen4-35b-a3b: UD-IQ3_S joins GGUF_BUILDS (six -> seven), sized from the pinned revision
+rather than the name"), authored Mike Maravillo, 11 files `+37 / -32`.  Its body is 409 words and names
+only `UD-IQ3_S`: no other quant, no drafting, no context experiment, no host administration -- those
+were in earlier drafts and were removed as out of scope.  The same text was drafted in
+`/tmp/qwen4_ud_quants_msg.txt` on this box and
+`/tmp/opencode/qwen4_ud_quants_commit_msg.txt` on the workstation.
+
+The push went through the workstation, because `gh` on this box is installed (2.46.0) but not
+authenticated: `~/docs`-style relay -- a workstation clone of the fork with `origin` set to the fork and
+a temporary remote at `ssh://turing/home/orange/Strata`, fetch, then `git push -u origin
+qwen4-ud-quants`.  Since `209be8e61` is already in the fork's history, the transfer was one commit.
 
 ## How to re-check any of this
 
@@ -229,5 +238,6 @@ first -- and committing has deliberately not happened.
     cd ~/Strata/terminal && PYTHONPATH=. .venv/bin/python tools/test_setup_qwen4.py
     cd ~/Strata/terminal && PYTHONPATH=. .venv/bin/python tools/test_qwen4_offered_builds.py
 
-    # what is staged, and that nothing was committed
-    cd ~/Strata && git status --short && git diff --cached --stat && git log --oneline -1
+    # the commit, and that the branch is one ahead of upstream main
+    cd ~/Strata && git log --oneline -1 && git show --stat --oneline HEAD | head -14
+    cd ~/Strata && git rev-list --count origin/main..qwen4-ud-quants

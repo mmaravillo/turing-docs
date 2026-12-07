@@ -33,9 +33,120 @@ Measured tensor numbers (`quantscope`, shard 1):
 | UD-IQ3_S trunk view (what the engine loads) | 4.06 | 15.52 GB | 3.85 | Q5_K |
 | UD-IQ3_XXS | 3.83 | 14.63 GB | 3.54 | IQ4_NL |
 
+Per group, from the same run.  UD-IQ3_S buys 1.34 GB more in the routed experts and gives back
+0.26 GB of precision everywhere else small -- total 18.28 GB against 17.20 GB, and the difference
+between the two totals is 1.08 GB because the group figures round.
+
+| group | UD-IQ3_S GB / bits/w | UD-IQ3_XXS GB / bits/w | |
+|---|---|---|---|
+| routed experts | 15.97 / 3.87 | 14.63 / 3.54 | +1.34 GB: IQ3_XXS leans on IQ3_XXS and IQ3_S blocks, IQ3_S on IQ4_XS |
+| attention (incl. GDN qkv/gate) | 0.79 / 5.89 | 0.95 / 7.13 | -0.16 GB: XXS keeps Q6_K and Q8_0, IQ3_S drops to Q5_K |
+| output head | 0.42 / 6.56 | 0.42 / 6.56 | the same, Q6_K in both |
+| token embedding | 0.35 / 5.50 (Q5_K) | 0.29 / 4.50 (IQ4_NL) | +0.06 GB, and the only tensor class where IQ3_S is *more* precise outside the experts |
+| hyper-connections | 0.33 / 7.44 | 0.37 / 8.36 | -0.04 GB: XXS is Q8_0 |
+| linear attn / SSM | 0.18 / 5.65 | 0.28 / 8.59 | -0.10 GB: XXS is Q8_0 |
+| shared experts | 0.11 / 6.53 | 0.14 / 8.42 | -0.03 GB |
+| router | 0.09 / 32 | 0.09 / 32 | F32 in both, unquantised |
+| n-gram / PLE rows | 0.04 / 16 | 0.04 / 16 | BF16 in both |
+| MTP / nextn | 0.00 | 0.00 | Q4_K in both; not served here (drafting off) |
+
+That embedding swap -- `Q5_K` where UD-IQ3_XXS uses `IQ4_NL` -- is why the overall 4.07 falls less than
+the routed-expert gap alone would suggest: 92% of the file's bytes are experts, but the embedding is
+the part that is always resident and always read.
+
 The first version of the `BUILD_ABOUT` line said "expert tensors 15.2 GB against 13.9 GB"; those
 figures were wrong by ~0.75 GB each and were corrected to 15.97 GB against 14.63 GB after
 `quantscope` was run.  The hint's 4.07 and 3.83 bits were already right.
+
+### The raw run
+
+Reproduce it on the box with `~/Strata/terminal/.venv/bin/python` (the system `python3` has no
+matplotlib, and `quantscope` needs it only if you ask for a plot):
+
+    cd ~/Strata/terminal
+    .venv/bin/python tools/quantscope.py ~/Strata-data/models/qwen4-35b-a3b/Qwen4-35B-A3B-UD-IQ3_S-00001-of-00002.gguf
+    .venv/bin/python tools/quantscope.py ~/Strata-data/models/qwen4-35b-a3b/trunk40-UD-IQ3_S.gguf
+    REV=85a51187d937d87d799be9a10fa30732ee31432c
+    .venv/bin/python tools/quantscope.py \
+      "https://huggingface.co/unsloth/Qwen4-35B-A3B-GGUF/resolve/$REV/UD-IQ3_XXS/Qwen4-35B-A3B-UD-IQ3_XXS-00001-of-00002.gguf"
+
+The third reads only headers over HTTP range requests, so it costs nothing.  Output verbatim,
+2026-12-07:
+
+```
+=== Qwen4-35B-A3B-UD-IQ3_S ===            (shard 1, local)
+total 18.28 GB, 35.90 B weights, 4.07 bits/weight overall
+group                            weights       GB  bits/w  types (share of bytes)
+routed experts                    33.02B    15.97    3.87  IQ4_XS 43%, IQ3_S 29%, Q4_K 18%, IQ3_XXS 10%
+attention (incl. GDN qkv/gate)     1.07B     0.79    5.89  Q5_K 66%, Q6_K 28%, BF16 4%, Q4_K 2%
+output head                        0.51B     0.42    6.56  Q6_K 100%
+token embedding                    0.51B     0.35    5.50  Q5_K 100%
+hyper-connections                  0.36B     0.33    7.44  Q8_0 56%, Q6_K 42%, Q4_K 2%
+linear attn/SSM                    0.26B     0.18    5.65  Q5_K 96%, Q8_0 2%, F32 2%
+shared experts                     0.13B     0.11    6.53  Q6_K 98%, Q4_K 2%, F32 0%
+router                             0.02B     0.09   32.00  F32 100%
+n-gram/per-layer embeddings        0.02B     0.04   16.00  BF16 100%, F16 0%
+MTP / nextn                        0.01B     0.00    4.50  Q4_K 100%
+norms                              0.00B     0.00   32.00  F32 100%
+-> routed experts are 3.87 bits/weight (Q4 class)
+
+=== trunk40-UD-IQ3_S ===                   (the view the engine loads, 1021 tensors)
+total 17.79 GB, 35.04 B weights, 4.06 bits/weight overall
+group                            weights       GB  bits/w  types (share of bytes)
+routed experts                    32.21B    15.52    3.85  IQ4_XS 44%, IQ3_S 30%, Q4_K 16%, IQ3_XXS 11%
+attention (incl. GDN qkv/gate)     1.04B     0.77    5.91  Q5_K 68%, Q6_K 29%, BF16 3%
+output head                        0.51B     0.42    6.56  Q6_K 100%
+token embedding                    0.51B     0.35    5.50  Q5_K 100%
+hyper-connections                  0.34B     0.32    7.55  Q8_0 57%, Q6_K 43%
+linear attn/SSM                    0.26B     0.18    5.65  Q5_K 96%, Q8_0 2%, F32 2%
+shared experts                     0.13B     0.10    6.58  Q6_K 100%, F32 0%
+router                             0.02B     0.08   32.00  F32 100%
+n-gram/per-layer embeddings        0.02B     0.04   16.00  BF16 100%, F16 0%
+norms                              0.00B     0.00   32.00  F32 100%
+-> routed experts are 3.85 bits/weight (Q4 class)
+
+=== Qwen4-35B-A3B-UD-IQ3_XXS ===           (shard 1, header range reads at the pinned revision)
+total 17.20 GB, 35.90 B weights, 3.83 bits/weight overall
+group                            weights       GB  bits/w  types (share of bytes)
+routed experts                    33.02B    14.63    3.54  IQ3_XXS 34%, IQ3_S 32%, IQ4_XS 23%, Q4_K 11%
+attention (incl. GDN qkv/gate)     1.07B     0.95    7.13  Q6_K 65%, Q8_0 30%, BF16 3%, Q4_K 2%
+output head                        0.51B     0.42    6.56  Q6_K 100%
+hyper-connections                  0.36B     0.37    8.36  Q8_0 98%, Q4_K 2%
+token embedding                    0.51B     0.29    4.50  IQ4_NL 100%
+linear attn/SSM                    0.26B     0.28    8.59  Q8_0 99%, F32 1%
+shared experts                     0.13B     0.14    8.42  Q8_0 98%, Q4_K 1%, F32 0%
+router                             0.02B     0.09   32.00  F32 100%
+n-gram/per-layer embeddings        0.02B     0.04   16.00  BF16 100%, F16 0%
+MTP / nextn                        0.01B     0.00    4.50  Q4_K 100%
+norms                              0.00B     0.00   32.00  F32 100%
+-> routed experts are 3.54 bits/weight (Q3 class)
+```
+
+Both quants have the same 33.02 B of routed expert weights and the same 35.90 B overall, so every
+difference in the totals is packing, not architecture.
+
+## What the split changed, and why the sizes on disk do not add up to the download
+
+`tools/qwen4_split_gguf.py` turns shard 1 into the trunk view the engine loads, and `tools/iq_pack.py`
+turns that into the pack directory the engine streams the small tensors from:
+
+* **trunk40-UD-IQ3_S.gguf -- 17,802,148,992 B.**  1021 tensors against shard 1's 911: it is the same
+  weights in Strata's `qwen4exp` layout, so the merged tensors (`attn_qkv_gate`, `ssm_beta_alpha`,
+  `hc_*_down_inject`) are split apart, `block_count` becomes 40 (41 minus `nextn_predict_layers`), and
+  `attention.compress_ratios` / `recurrent_layers` are cut to 40 so the geometry guard reads the trunk.
+  Two things are **dropped**: the in-file MTP block `blk.40.*` and `per_layer_token_embd.weight`, which
+  is why the trunk's routed experts measure 32.21 B instead of 33.02 B -- about 0.81 B, one block's
+  worth of experts.  Drafting is off here, so neither is loaded.
+* **the pack -- 819,743,042 B in total**, from the same file: `dense.bin` is an 809,652,736-byte pool of
+  901 tensors aligned to 64 bytes, then `tokenizer/` at 9,847,119 B, then `index.txt`,
+  `compat-bf16.json` and `conversions.json`.
+
+Trunk + pack = 18.62 GB against shard 1's 18.28 GB, a 333 MB overshoot, and that is expected: the pack
+is a *second copy* of the small tensors that are also still in the trunk (`blk.0.ffn_gate_inp.weight`
+and `token_embd.weight` appear in both files -- checked against the trunk's header strings), so the two
+on-disk figures overlap rather than partitioning the download, and the pool's 64-byte alignment pads it.
+Nothing on disk here equals 18,288,935,008; that number is only the download, and it is the figure the
+install checks the fetch against.
 
 ## What the catalog row says
 
